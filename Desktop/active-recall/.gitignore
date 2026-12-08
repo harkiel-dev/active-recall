@@ -1,0 +1,4 @@
+nodel_module/
+.env
+client/dist/
+.DS_Store
