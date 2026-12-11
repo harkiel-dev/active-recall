@@ -18,34 +18,41 @@ enum MasteryStatus {
   MASTERED
 }
 
+enum ChatMessageRole {
+  USER
+  ASSISTANT
+}
+
 model User {
-  id           String     @id @default(cuid())
-  email        String     @unique
-  name         String
-  passwordHash String
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
-  deletedAt    DateTime?
-  studySets    StudySet[]
+  id                String             @id @default(cuid())
+  email             String             @unique
+  name              String
+  passwordHash      String
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  deletedAt         DateTime?
+  studySets         StudySet[]
+  chatConversations ChatConversation[]
 
   @@index([createdAt])
 }
 
 model StudySet {
-  id            String         @id @default(cuid())
-  userId        String
-  title         String
-  courseCode    String?
-  sourceType    SourceType     @default(PASTED_NOTES)
-  sourceText    String
-  summary       String
-  keyConcepts   Json?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  deletedAt     DateTime?
-  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  flashcards    Flashcard[]
-  quizQuestions QuizQuestion[]
+  id                String             @id @default(cuid())
+  userId            String
+  title             String
+  courseCode        String?
+  sourceType        SourceType         @default(PASTED_NOTES)
+  sourceText        String
+  summary           String
+  keyConcepts       Json?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  deletedAt         DateTime?
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  flashcards        Flashcard[]
+  quizQuestions     QuizQuestion[]
+  chatConversations ChatConversation[]
 
   @@index([userId, deletedAt])
   @@index([createdAt])
@@ -66,7 +73,7 @@ model Flashcard {
 }
 
 model QuizQuestion {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   studySetId    String
   question      String
   options       Json
@@ -75,9 +82,36 @@ model QuizQuestion {
   userAnswer    String?
   isCorrect     Boolean?
   answeredAt    DateTime?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  studySet      StudySet @relation(fields: [studySetId], references: [id], onDelete: Cascade)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  studySet      StudySet  @relation(fields: [studySetId], references: [id], onDelete: Cascade)
 
   @@index([studySetId])
+}
+
+model ChatConversation {
+  id         String        @id @default(cuid())
+  userId     String
+  studySetId String?
+  title      String
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  studySet   StudySet?     @relation(fields: [studySetId], references: [id], onDelete: SetNull)
+  messages   ChatMessage[]
+
+  @@index([userId, updatedAt])
+  @@index([studySetId])
+}
+
+model ChatMessage {
+  id             String           @id @default(cuid())
+  conversationId String
+  position       Int
+  role           ChatMessageRole
+  content        String
+  createdAt      DateTime         @default(now())
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, position])
 }

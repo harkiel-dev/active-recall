@@ -10,6 +10,7 @@ export default function CreateStudySetPage() {
   const [courseCode, setCourseCode] = useState('');
   const [sourceType, setSourceType] = useState('PASTED_NOTES');
   const [sourceText, setSourceText] = useState('');
+  const [file, setFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -21,12 +22,16 @@ export default function CreateStudySetPage() {
     try {
       const data = await apiRequest('/study-sets', {
         method: 'POST',
-        body: {
-          title,
-          courseCode: courseCode || undefined,
-          sourceType,
-          sourceText,
-        },
+        body: file
+          ? (() => {
+              const form = new FormData();
+              form.append('title', title);
+              if (courseCode) form.append('courseCode', courseCode);
+              form.append('sourceType', 'DOCUMENT_TEXT');
+              form.append('file', file);
+              return form;
+            })()
+          : { title, courseCode: courseCode || undefined, sourceType, sourceText },
       });
       navigate(`/study-sets/${data.studySet.id}`);
     } catch (err) {
@@ -58,6 +63,23 @@ export default function CreateStudySetPage() {
         onSubmit={handleSubmit}
         className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs"
       >
+        <div>
+          <label htmlFor="study-file" className="block text-sm font-medium text-slate-700">
+            Upload Study Material
+          </label>
+          <input
+            id="study-file"
+            type="file"
+            accept=".pdf,.docx,.txt,.md,.csv,text/plain,application/pdf"
+            onChange={(event) => {
+              setFile(event.target.files?.[0] || null);
+              if (event.target.files?.[0]) setSourceText('');
+            }}
+            className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 file:mr-3 file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-indigo-700"
+          />
+          <p className="mt-1 text-xs text-slate-500">PDF, DOCX, TXT, MD, or CSV up to 10 MB</p>
+        </div>
+
         <div>
           <label htmlFor="title" className="block text-sm font-medium text-slate-700">
             Study Set Title *
@@ -112,7 +134,7 @@ export default function CreateStudySetPage() {
           <textarea
             id="sourceText"
             rows={8}
-            required
+            required={!file}
             minLength={10}
             value={sourceText}
             onChange={(e) => setSourceText(e.target.value)}

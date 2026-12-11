@@ -19,6 +19,7 @@ export default function Navbar() {
   const navLinks = [
     { to: '/', label: 'Dashboard' },
     { to: '/create', label: 'New Study Set' },
+    { to: '/chat', label: 'AI Chat' },
     { to: '/progress', label: 'Progress' },
   ];
 
@@ -97,7 +98,7 @@ export default function Navbar() {
       {/* Mobile bottom tab bar */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 grid grid-cols-3 border-t border-slate-200 bg-white px-2 py-1.5"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 grid grid-cols-4 border-t border-slate-200 bg-white px-2 py-1.5"
       >
         {navLinks.map((link) => (
           <NavLink

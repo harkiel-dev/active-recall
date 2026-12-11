@@ -8,6 +8,7 @@ import DashboardPage from './pages/DashboardPage';
 import CreateStudySetPage from './pages/CreateStudySetPage';
 import StudySetDetailPage from './pages/StudySetDetailPage';
 import ProgressPage from './pages/ProgressPage';
+import AIChatPage from './pages/AIChatPage';
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated } = useAuth();
@@ -54,6 +55,14 @@ function AppShell() {
               element={
                 <ProtectedRoute>
                   <ProgressPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/chat"
+              element={
+                <ProtectedRoute>
+                  <AIChatPage />
                 </ProtectedRoute>
               }
             />

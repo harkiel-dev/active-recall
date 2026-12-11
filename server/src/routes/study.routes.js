@@ -1,11 +1,20 @@
 // server/src/routes/study.routes.js
 const express = require('express');
+const multer = require('multer');
 const prisma = require('../config/prisma');
 const { requireAuth } = require('../middleware/auth');
-const { generateStudyPack, sanitizeText } = require('../services/ai.service');
+const {
+  generateStudyPack,
+  generateAnswerExplanation,
+  sanitizeText,
+} = require('../services/ai.service');
 
 const router = express.Router();
 router.use(requireAuth);
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+});
 
 const VALID_SOURCE_TYPES = new Set(['PASTED_NOTES', 'TOPIC_PROMPT', 'DOCUMENT_TEXT']);
 const VALID_MASTERY_STATUSES = new Set(['NEW', 'LEARNING', 'MASTERED']);
@@ -66,13 +75,54 @@ router.get('/study-sets', async (req, res, next) => {
 });
 
 // POST /api/study-sets
-router.post('/study-sets', async (req, res, next) => {
+router.post('/study-sets', upload.single('file'), async (req, res, next) => {
   try {
-    const title = sanitizeText(req.body?.title, 160);
+    let title = sanitizeText(req.body?.title, 160);
     const courseCode = req.body?.courseCode ? sanitizeText(req.body.courseCode, 40) : null;
     const rawSourceType = req.body?.sourceType || 'PASTED_NOTES';
     const sourceType = VALID_SOURCE_TYPES.has(rawSourceType) ? rawSourceType : 'PASTED_NOTES';
-    const sourceText = sanitizeText(req.body?.sourceText, 15000);
+    let sourceText = sanitizeText(req.body?.sourceText, 15000);
+
+    if (req.file) {
+      const fileName = req.file.originalname || 'Uploaded study material';
+      if (!title) {
+        title = sanitizeText(fileName.replace(/\.[^.]+$/, ''), 160);
+      }
+
+      const mime = req.file.mimetype;
+      const name = fileName.toLowerCase();
+
+      if (mime === 'application/pdf' || name.endsWith('.pdf')) {
+        const { PDFParse } = await import('pdf-parse');
+        const parser = new PDFParse({ data: req.file.buffer });
+        try {
+          const parsed = await parser.getText();
+          sourceText = sanitizeText(parsed.text, 15000);
+        } finally {
+          await parser.destroy();
+        }
+      } else if (
+        mime === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        || name.endsWith('.docx')
+      ) {
+        const mammoth = require('mammoth');
+        const parsed = await mammoth.extractRawText({ buffer: req.file.buffer });
+        sourceText = sanitizeText(parsed.value, 15000);
+      } else if (
+        mime.startsWith('text/')
+        || ['.txt', '.md', '.csv'].some((extension) => name.endsWith(extension))
+      ) {
+        sourceText = sanitizeText(req.file.buffer.toString('utf8'), 15000);
+      } else {
+        return res.status(400).json({
+          success: false,
+          error: {
+            message: 'Unsupported file type. Upload PDF, DOCX, TXT, MD, or CSV.',
+            code: 'UNSUPPORTED_FILE_TYPE',
+          },
+        });
+      }
+    }
 
     if (!title || !sourceText || sourceText.length < 10) {
       return res.status(400).json({
@@ -229,6 +279,41 @@ router.patch('/flashcards/:id/review', async (req, res, next) => {
     });
 
     res.json({ success: true, data: { flashcard: updated } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/quizzes/:questionId/explanation
+router.post('/quizzes/:questionId/explanation', async (req, res, next) => {
+  try {
+    const question = await prisma.quizQuestion.findUnique({
+      where: { id: req.params.questionId },
+      include: { studySet: true },
+    });
+
+    if (!question || question.studySet.userId !== req.userId || question.studySet.deletedAt !== null) {
+      return res.status(404).json({
+        success: false,
+        error: {
+          message: 'Quiz question not found.',
+          code: 'NOT_FOUND',
+        },
+      });
+    }
+
+    const explanation = await generateAnswerExplanation({
+      question: question.question,
+      options: question.options,
+      correctAnswer: question.correctAnswer,
+      selectedAnswer: sanitizeText(req.body?.answer, 300),
+      sourceText: question.studySet.sourceText,
+    });
+
+    res.json({
+      success: true,
+      data: { explanation },
+    });
   } catch (err) {
     next(err);
   }

@@ -1,4 +1,5 @@
 // server/src/server.js
+require('dotenv').config();
 const Sentry = require('@sentry/node');
 
 Sentry.init({
@@ -7,11 +8,11 @@ Sentry.init({
   tracesSampleRate: 0.1,
 });
 
-require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const prisma = require('./config/prisma');
 const authRoutes = require('./routes/auth.routes');
+const chatRoutes = require('./routes/chat.routes');
 const studyRoutes = require('./routes/study.routes');
 const errorHandler = require('./middleware/errorHandler');
 const { generalLimiter, aiLimiter, authLimiter } = require('./middleware/rateLimiter');
@@ -60,6 +61,8 @@ app.use('/api/ai/', aiLimiter);
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/signup', authLimiter);
 app.post('/api/study-sets', aiLimiter);
+app.post('/api/chat/conversations', aiLimiter);
+app.post('/api/chat/conversations/:id/messages', aiLimiter);
 
 // Health check
 app.get('/api/health', async (req, res, next) => {
@@ -73,6 +76,7 @@ app.get('/api/health', async (req, res, next) => {
 
 // Feature routes
 app.use('/api/auth', authRoutes);
+app.use('/api/chat', chatRoutes);
 app.use('/api', studyRoutes);
 
 // Sentry error handler comes after routes and before custom error middleware

@@ -15,9 +15,8 @@ export function setStoredToken(token) {
 
 export async function apiRequest(path, { method = 'GET', body, token } = {}) {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  const headers = {
-    'Content-Type': 'application/json',
-  };
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+  const headers = isFormData ? {} : { 'Content-Type': 'application/json' };
 
   const authToken = token || getStoredToken();
   if (authToken) {
@@ -27,7 +26,7 @@ export async function apiRequest(path, { method = 'GET', body, token } = {}) {
   const response = await fetch(`${API_BASE}${normalizedPath}`, {
     method,
     headers,
-    body: body ? JSON.stringify(body) : undefined,
+    body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
   });
 
   let payload;

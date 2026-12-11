@@ -12,6 +12,8 @@ export default function StudySetDetailPage() {
   const [cardFlipped, setCardFlipped] = useState(false);
   const [quizIndex, setQuizIndex] = useState(0);
   const [quizResult, setQuizResult] = useState(null);
+  const [quizExplanation, setQuizExplanation] = useState('');
+  const [loadingExplanation, setLoadingExplanation] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -61,6 +63,24 @@ export default function StudySetDetailPage() {
       }));
     } catch (err) {
       setErrorMsg(err.message || 'Could not submit answer.');
+    }
+  }
+
+  async function explainQuizAnswer() {
+    const question = studySet.quizQuestions[quizIndex];
+    if (!question || loadingExplanation) return;
+    setLoadingExplanation(true);
+    setErrorMsg('');
+    try {
+      const data = await apiRequest(`/quizzes/${question.id}/explanation`, {
+        method: 'POST',
+        body: { answer: quizResult?.question?.userAnswer || '' },
+      });
+      setQuizExplanation(data.explanation);
+    } catch (err) {
+      setErrorMsg(err.message || 'Could not generate an explanation.');
+    } finally {
+      setLoadingExplanation(false);
     }
   }
 
@@ -134,7 +154,22 @@ export default function StudySetDetailPage() {
             <div className="mt-4 rounded-lg bg-slate-50 p-4 text-sm">
               <p className={quizResult.isCorrect ? 'font-semibold text-teal-700' : 'font-semibold text-rose-700'}>{quizResult.isCorrect ? 'Correct' : `Correct answer: ${quizResult.correctAnswer}`}</p>
               {quizResult.explanation && <p className="mt-1 text-slate-600">{quizResult.explanation}</p>}
-              <button type="button" onClick={() => { setQuizResult(null); setQuizIndex((current) => (current + 1) % studySet.quizQuestions.length); }} className="mt-3 min-h-11 rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white">
+              {!quizResult.isCorrect && (
+                <button
+                  type="button"
+                  onClick={explainQuizAnswer}
+                  disabled={loadingExplanation}
+                  className="mt-3 min-h-11 rounded-lg border border-indigo-300 px-4 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+                >
+                  {loadingExplanation ? 'Generating explanation...' : 'Explain why'}
+                </button>
+              )}
+              {quizExplanation && (
+                <p className="mt-3 whitespace-pre-wrap rounded-lg border border-indigo-100 bg-white p-3 text-slate-700">
+                  {quizExplanation}
+                </p>
+              )}
+              <button type="button" onClick={() => { setQuizResult(null); setQuizExplanation(''); setQuizIndex((current) => (current + 1) % studySet.quizQuestions.length); }} className="mt-3 min-h-11 rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white">
                 Next Question
               </button>
             </div>
